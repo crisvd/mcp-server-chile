@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+*.db
+audit*.jsonl
+.idea/
+.vscode/
+*.egg-info/

@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "chile": {
+      "command": "python",
+      "args": ["-m", "mcp_chile", "--audit", "audit.jsonl"],
+      "cwd": "C:\\path\\to\\mcp-server-chile",
+      "env": {
+        "MCP_CHILE_ALLOW_WRITE": "0",
+        "MCP_CHILE_ONLINE": "0"
+      }
+    }
+  }
+}

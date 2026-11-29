@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mcp-server-chile"
+version = "0.1.0"
+description = "Least-privilege MCP server for Chilean business tasks (dual-era: 2026-07-28 and 2025)"
+requires-python = ">=3.10"
+dependencies = []
+license = {text = "MIT"}
+
+[project.scripts]
+mcp-server-chile = "mcp_chile.__main__:main"
+
+[tool.setuptools]
+packages = ["mcp_chile"]

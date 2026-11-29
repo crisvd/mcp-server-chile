@@ -1,0 +1,19 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit + stdio end-to-end tests
+        run: python -m unittest discover -s tests -t .
+      - name: Client demo (modern era)
+        run: python examples/client_demo.py --allow-write
+      - name: Client demo (legacy era)
+        run: python examples/client_demo.py --legacy

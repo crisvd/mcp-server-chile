@@ -1,0 +1,8 @@
+{
+  "orders": [
+    {"number": "10001", "customer_email": "ana.rojas@example.cl", "status": "en despacho", "eta": "3 de junio", "total_clp": 45990},
+    {"number": "10002", "customer_email": "ana.rojas@example.cl", "status": "entregado", "eta": "-", "total_clp": 129990},
+    {"number": "20001", "customer_email": "bruno.diaz@example.cl", "status": "en preparación", "eta": "5 de junio", "total_clp": 450000},
+    {"number": "30002", "customer_email": "carla.soto@example.cl", "status": "entregado", "eta": "-", "total_clp": 1200000}
+  ]
+}
