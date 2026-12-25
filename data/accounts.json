@@ -1,0 +1,43 @@
+{
+  "_comment": "Local demo authorization server ONLY. Demo passwords: ana=demo-ana, bruno=demo-bruno, carla=demo-carla, nuevo=demo-nuevo. Hashed with scrypt. A real deployment uses an external identity provider, not this file.",
+  "accounts": [
+    {
+      "username": "ana",
+      "sub": "user-ana",
+      "password": "87dc9bc77b526c2f43eaedc7f3c334fe$4be86bb6047c34f1333e4b538b34c396c40665729a15f239b5e7eff9a70edc08",
+      "scopes": [
+        "chile:read",
+        "chile:orders:read",
+        "chile:orders:refund"
+      ]
+    },
+    {
+      "username": "bruno",
+      "sub": "user-bruno",
+      "password": "075948c11069321bccbee3b16eb19fc6$40f95fd2958697335c8dbbcf28ec97cbe77ad321f69e699b3a854a1ae65092d1",
+      "scopes": [
+        "chile:read",
+        "chile:orders:read"
+      ]
+    },
+    {
+      "username": "carla",
+      "sub": "user-carla",
+      "password": "c66f999a26dc132f886332788933216b$9fdd68bbd8b3cf2964d5320ddbd896e0642e8d1f73ec8c9279d5284d970e4264",
+      "scopes": [
+        "chile:read",
+        "chile:orders:read",
+        "chile:orders:refund"
+      ]
+    },
+    {
+      "username": "nuevo",
+      "sub": "user-nuevo",
+      "password": "010b49ffb098803c3610b6f664dc5597$71a773f51c77213b5a70fdd45725a893a2f627f2f978560be02fe7cd38407741",
+      "scopes": [
+        "chile:read",
+        "chile:orders:read"
+      ]
+    }
+  ]
+}

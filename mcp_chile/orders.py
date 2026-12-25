@@ -21,7 +21,9 @@ class OrderError(Exception):
 class OrderService:
     def __init__(self, db_path: str = ":memory:", data_path: Path | str = DATA):
         self._orders = {o["number"]: o for o in json.loads(Path(data_path).read_text(encoding="utf-8"))["orders"]}
-        self.db = sqlite3.connect(db_path)
+        # check_same_thread=False: the HTTP transport serves requests from worker threads. Every use of this object
+        # happens under the server's single lock (httpserver.McpHttpServer.lock), so there is never concurrent access.
+        self.db = sqlite3.connect(db_path, check_same_thread=False)
         self.db.executescript(
             "CREATE TABLE IF NOT EXISTS refund_requests ("
             " id INTEGER PRIMARY KEY AUTOINCREMENT, idempotency_key TEXT UNIQUE NOT NULL,"
@@ -55,6 +57,12 @@ class OrderService:
         self.db.commit()
         return {"request_id": cur.lastrowid, "status": "pending_human_approval", "replayed": False,
                 "order_number": o["number"], "note": "A person must approve this request; no refund has been made."}
+
+    def orders_of(self, email: str) -> list[dict]:
+        """The orders that belong to one customer. Used by the `chile://me/orders` resource."""
+        mine = [o for o in self._orders.values() if o["customer_email"].lower() == email.strip().lower()]
+        return [{"number": o["number"], "status": o["status"], "eta": o["eta"], "total_clp": o["total_clp"]}
+                for o in sorted(mine, key=lambda o: o["number"])]
 
     def pending(self) -> list[dict]:
         rows = self.db.execute("SELECT id, order_number, status FROM refund_requests ORDER BY id").fetchall()

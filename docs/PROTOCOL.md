@@ -1,6 +1,6 @@
 # Protocol Notes (what is implemented and how it was verified)
 
-**Verified on 2026-11-29** against <https://modelcontextprotocol.io/specification/2026-07-28/> (changelog, `basic/transports/stdio`, `basic/versioning`, `server/discover`, `server/tools`) and the 2025-06-18 lifecycle page. The 2025-11-25 tools page was **not** read; its details come from the changelog. The spec moves quickly: re-verify before depending on this.
+**Verified on 2026-11-29** (stdio, tools, versions) and, for HTTP and OAuth, **on 2026-12-25** (see section 7) against <https://modelcontextprotocol.io/specification/2026-07-28/> (changelog, `basic/transports/stdio`, `basic/versioning`, `server/discover`, `server/tools`) and the 2025-06-18 lifecycle page. The 2025-11-25 tools page was **not** read; its details come from the changelog. The spec moves quickly: re-verify before depending on this.
 
 ## 1. Transport: stdio
 
@@ -29,7 +29,8 @@ No handshake. Each request carries:
 | `tools/call` | ✅ | `content` (text) + `structuredContent` + `isError`; outputs validated against each tool's `outputSchema` in tests |
 | `ping`, `initialize` (in modern flow), `notifications/initialized` | ❌ removed by the spec | `ping` returns `-32601` for modern clients |
 | `notifications/cancelled` | accepted, no-op | Calls are synchronous and short |
-| resources / prompts / subscriptions / tasks / MRTR | ❌ not implemented | Out of scope (tools only) |
+| `resources/list`, `resources/templates/list`, `resources/read`, `prompts/list`, `prompts/get` | ✅ (0.2) | Read from `server/resources` and `server/prompts` on 2026-12-25. Not found → `-32602`; never an empty `contents` array |
+| subscriptions / tasks / MRTR / completion / pagination | ❌ not implemented | `-32601` |
 
 Errors:
 
@@ -70,5 +71,26 @@ Per the 2026 spec: send `server/discover` first. A modern result ⇒ stay modern
 
 - Exact `CallToolResult`/`CallToolRequest` schema was read through examples, not the full `schema.ts`.
 - The 2025-11-25 tools page was not read.
-- HTTP transports and authorization (OAuth-based) are not implemented.
+- (Closed in 0.2) HTTP and OAuth are implemented; see section 7 for what was and was not verified.
 - `ttlMs`/`cacheScope` values are my choices (60 s for the tool list: it depends on `--allow-write`, which is fixed per process).
+
+## 7. Streamable HTTP and authorization (added in 0.2; read on 2026-12-25)
+
+Pages read in full from `modelcontextprotocol.io/specification/2026-07-28/`: `basic/transports/streamable-http`, `basic/authorization`, `basic/authorization/authorization-server-discovery`, `basic/authorization/security-considerations`, `server/resources`, `server/prompts`. **Not read:** `client-registration`, the 2025-06-18 and 2025-11-25 transport and authorization pages, the schema reference. The 2025-era HTTP behaviour (session id minted at `initialize`, DELETE to end it, 404 for an unknown session) is implemented from the spec's *Backward Compatibility* section plus my prior knowledge, **not from the 2025 pages**.
+
+| Rule (2026-07-28) | Where enforced / tested |
+|---|---|
+| One MCP endpoint accepting POST; every message is its own POST; GET opens the 2025 standalone stream, which this revision removed | `POST /mcp`; GET and DELETE-without-session answer **405** |
+| `Origin` present and invalid → **403** (MUST); bind to localhost | Origin allow-list (empty by default), plus a Host allow-list; loopback default; `TestTransportAttacks` |
+| `MCP-Protocol-Version` on every POST and equal to `_meta`; unsupported → 400 with the supported list | `-32022` |
+| `Mcp-Method` on all requests, `Mcp-Name` for `tools/call`, `resources/read`, `prompts/get` (Base64 sentinel `=?base64?…?=` decoded); mismatch → **400 `-32020`** | `test_header_body_mismatch_is_rejected` |
+| Unimplemented method → **404** with JSON-RPC `-32601` | `test_unknown_method_is_404…` |
+| Notification accepted → **202**, no body | legacy `notifications/initialized` |
+| Reply is a JSON object or an SSE stream | always a single JSON object (the spec allows either) |
+| Protocol-level sessions removed; an incoming `Mcp-Session-Id` is ignored and none is minted | `test_modern_era_is_stateless` |
+| Authorization optional for HTTP; if supported: RFC 9728 metadata (`authorization_servers` required) via `WWW-Authenticate: resource_metadata` and/or well-known URI | both: `test_unauthenticated_request_gets_401…`, `test_protected_resource_metadata_rfc9728` |
+| 401 for missing/invalid/expired token; 403 `insufficient_scope` with `scope` and `resource_metadata` | `TestTokenAttacks` |
+| Token only in the `Authorization` header; audience bound (RFC 8707); no passthrough | see SECURITY.md T17, T21 |
+| Authorization server: RFC 8414 metadata, PKCE `S256` advertised in `code_challenge_methods_supported`, exact redirect URIs, `iss` in responses (RFC 9207), `resource` required | `authserver.py`, `TestAuthorizationServer*` |
+
+Deliberately **not** implemented: SSE responses and `subscriptions/listen`, multi round-trip requests, `x-mcp-header` / `Mcp-Param-*` (no tool declares one), Dynamic Client Registration and Client ID Metadata Documents (clients are pre-registered), refresh tokens, `offline_access`. Interoperability with a third-party client or SDK is **untested**.

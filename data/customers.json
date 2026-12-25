@@ -1,0 +1,9 @@
+{
+  "_comment": "Resource-server side directory: authenticated subject (token `sub`) -> the customer it represents. In a real deployment this is the order system's customer table; the token only asserts WHO signed in, this file says which customer that is.",
+  "customers": [
+    {"sub": "user-ana", "email": "ana.rojas@example.cl"},
+    {"sub": "user-bruno", "email": "bruno.diaz@example.cl"},
+    {"sub": "user-carla", "email": "carla.soto@example.cl"},
+    {"sub": "user-nuevo", "email": "sin.pedidos@example.cl"}
+  ]
+}

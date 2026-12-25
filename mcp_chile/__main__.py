@@ -1,4 +1,7 @@
-"""Entry point: python -m mcp_chile [--allow-write] [--online] [--audit FILE] [--db FILE]"""
+"""Entry point:
+  python -m mcp_chile [--allow-write] [--online] [--audit FILE] [--db FILE]      stdio (default)
+  python -m mcp_chile --http --issuer URL [--secret-file F] [--port N] ...        Streamable HTTP + OAuth 2.1
+"""
 from __future__ import annotations
 
 import argparse
@@ -9,6 +12,10 @@ from .settings import Settings
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "--http":        # python -m mcp_chile --http --issuer ... (OAuth-protected Streamable HTTP)
+        from .httpserver import main as http_main
+        return http_main(argv[1:])
     base = Settings.from_env()
     p = argparse.ArgumentParser(prog="mcp_chile", description="MCP server (stdio) with Chilean business tools")
     p.add_argument("--allow-write", action="store_true", default=base.allow_write,

@@ -18,6 +18,30 @@ Precedence: flag > environment variable > default.
 
 Invalid values (rate < 1, output < 500) stop the server at start instead of silently running unsafe.
 
+## 1b. HTTP + OAuth (added in 0.2)
+
+Start the HTTP server with `python -m mcp_chile --http ...` (the stdio flags above still apply where listed). The demo authorization server is `python -m mcp_chile.authserver ...`.
+
+| Flag / env var | Default | What it does | Safe to change? |
+|---|---|---|---|
+| `--issuer URL` (required) | none | The authorization server's issuer: tokens must carry exactly this `iss` | Must match the issuer; https unless loopback |
+| `--secret-file F` / `MCP_CHILE_JWT_SECRET` | none (required) | HS256 key shared with the authorization server. ≥ 32 bytes. **Never a command-line argument** (visible in `ps`) | Rotate regularly; production should use an asymmetric verifier instead |
+| `--resource URI` | `http://HOST:PORT/mcp` | Canonical URI of this server: the audience tokens must carry, and the endpoint path | Must be https off loopback; a non-loopback `--host` requires it |
+| `--host`, `--port` | `127.0.0.1`, `8800` | Bind address. Anything but loopback needs TLS in front | Keep loopback unless a TLS proxy fronts it |
+| `--allowed-origin O` (repeatable) | none | Browser `Origin` values accepted. Empty = no browser origin is ever accepted (non-browser clients send none) | Add only the exact origin of a trusted web client |
+| `--allowed-host H` (repeatable) | the resource's host:port | Extra `Host` header values (behind a proxy) | Only your real public name |
+| `--rate-limit N`, `--write-rate-limit N` | 60, 10 | Per **user** over HTTP | Yes |
+| (fixed in code) | | Body cap 1 MB; socket timeout 10 s; token size cap 4 KB; 2025-era sessions: 1 h idle, 1,000 max; leeway 5 s; max token lifetime 1 h | `httpserver.py`, `auth.py` |
+
+Authorization server: `--resource URI` (required, the only audience it will issue for), `--issuer`, `--host`, `--port` (8801), `--secret-file`, `--token-ttl` (300 s), `--verbose`. Codes live 60 s; no refresh tokens.
+
+| Data file | Purpose |
+|---|---|
+| `data/customers.json` | Resource server: token `sub` → customer e-mail. **The real order system's customer table in production** |
+| `data/accounts.json` | Demo authorization server only: username, scrypt hash, `sub`, allowed scopes. **Not for production** |
+
+Scopes: `chile:read`, `chile:orders:read`, `chile:orders:refund`. Demo users `ana` / `carla` (all scopes) and `bruno` / `nuevo` (no refund); passwords `demo-<username>`. Demo clients: `demo-client` (redirect `http://127.0.0.1:8765/callback`) and `test-client` (used by the tests).
+
 ## 2. Hard-coded values you may want to change (and where)
 
 | Value | Where | Why it matters |
@@ -47,7 +71,7 @@ Invalid values (rate < 1, output < 500) stop the server at start instead of sile
 |------|-----|
 | Claude Code | `pip install -e .` then `claude mcp add chile -- python -m mcp_chile` (add flags after `mcp_chile`). Verify the syntax for your version |
 | Claude Desktop | Add to the `mcpServers` object (`examples/claude_desktop_config.json`); use an absolute `cwd` or an editable install |
-| Any MCP host | Command `python -m mcp_chile`, transport stdio |
+| Any MCP host | Command `python -m mcp_chile`, transport stdio. For a remote host: `python -m mcp_chile --http ...` with OAuth (see README) |
 
 Always pass `--audit` when you can, and review what the host shows you before approving write tools.
 
@@ -58,4 +82,4 @@ Always pass `--audit` when you can, and review what the host shows you before ap
 | Evaluate | defaults (read-only, offline) | Tools return the expected results in your agent |
 | Pilot reads | + `--audit`, `--online` if needed | Audit log reviewed; no unexpected tool use |
 | Pilot writes | + `--allow-write`, `--db file`, `--write-rate-limit 5` | Humans approve/reject every request; zero unapproved side effects |
-| Production | Real order API with minimum-scope credential; identity from the authenticated session; HTTP transport with auth | Security review passed |
+| Production | Real order API with minimum-scope credential; **HTTP transport behind TLS with an external identity provider and an asymmetric verifier** (identity from the token: R3 closed); real `sub → customer` mapping | Security review passed |

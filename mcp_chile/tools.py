@@ -13,6 +13,7 @@ from typing import Callable
 
 from . import rut as rutlib
 from . import tax
+from .auth import SCOPE_ORDERS, SCOPE_READ, SCOPE_REFUND
 from .indicators import CODES, IndicatorError, parse_date, uf_to_clp
 from .orders import OrderError, OrderService
 from .settings import Settings
@@ -32,10 +33,18 @@ class Tool:
     annotations: dict
     scope: str  # "read" | "write"
     handler: Callable[[dict], dict]
+    # --- HTTP / OAuth mode (see docs/SECURITY.md, risk R3) ---------------------------------------------------------
+    oauth_scope: str = SCOPE_READ           # the access-token scope a caller needs for this tool
+    identity_bound: bool = False            # True: the customer is the authenticated subject, NOT an argument
+    session_schema: dict | None = None      # inputSchema shown/enforced in HTTP mode (no identity argument in it)
 
-    def listing(self) -> dict:
-        return {"name": self.name, "title": self.title, "description": self.description,
-                "inputSchema": self.input_schema, "outputSchema": self.output_schema, "annotations": self.annotations}
+    def listing(self, session: bool = False) -> dict:
+        schema = self.session_schema if (session and self.session_schema is not None) else self.input_schema
+        desc = self.description
+        if session and self.identity_bound:
+            desc += " The customer is the signed-in user (taken from the access token): do not pass an e-mail."
+        return {"name": self.name, "title": self.title, "description": desc,
+                "inputSchema": schema, "outputSchema": self.output_schema, "annotations": self.annotations}
 
 
 _EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s]{1,255}\.[^@\s]{2,}$"
@@ -46,6 +55,13 @@ _MONEY = {"type": "integer", "minimum": 0, "maximum": tax.MAX_AMOUNT}
 
 def _obj(props: dict, required: list[str]) -> dict:
     return {"type": "object", "properties": props, "required": required, "additionalProperties": False}
+
+
+def _without(schema: dict, prop: str) -> dict:
+    """The same object schema minus one property (and minus it from `required`)."""
+    out = {**schema, "properties": {k: v for k, v in schema["properties"].items() if k != prop}}
+    out["required"] = [r for r in schema["required"] if r != prop]
+    return out
 
 
 def build_registry(settings: Settings, provider, orders: OrderService) -> list[Tool]:
@@ -157,4 +173,11 @@ def build_registry(settings: Settings, provider, orders: OrderService) -> list[T
                   "order_number": {"type": "string"}}, ["request_id", "status", "replayed"]),
             {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
             "write", request_refund))
+    for t in tools:
+        if t.name == "get_order_status":
+            t.oauth_scope, t.identity_bound = SCOPE_ORDERS, True
+            t.session_schema = _without(t.input_schema, "customer_email")
+        elif t.name == "request_refund":
+            t.oauth_scope, t.identity_bound = SCOPE_REFUND, True
+            t.session_schema = _without(t.input_schema, "customer_email")
     return sorted(tools, key=lambda t: t.name)  # deterministic order, as the spec recommends

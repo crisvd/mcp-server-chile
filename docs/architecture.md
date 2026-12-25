@@ -56,8 +56,46 @@ flowchart LR
 
 ## Production path
 
-- Authenticated HTTP transport (OAuth) and per-user identity from the session, not from tool arguments.
+- ~~Authenticated HTTP transport (OAuth) and per-user identity from the session~~ — done in 0.2 (see below); still to do: a JWKS/asymmetric verifier, TLS termination, revocation.
 - Real order/ERP client with a least-privilege service credential; secrets from a manager.
-- Per-user quotas; tamper-evident audit storage; metrics (calls, errors, rate-limit hits).
-- Resources (e.g., tax policy documents) and prompts, if useful for the agent.
+- Tamper-evident audit storage; metrics (calls, errors, rate-limit hits).
 - Contract tests against the official MCP conformance tooling when available.
+
+# 0.2: Streamable HTTP + OAuth 2.1
+
+```mermaid
+flowchart LR
+    C[MCP client] -->|POST /mcp + Bearer| G{Host / Origin<br/>allow-lists}
+    G -->|bad| X1[403]
+    G --> A{auth.py<br/>validate token:<br/>sig, iss, aud, exp,<br/>lifetime, scope}
+    A -->|missing / invalid| X2[401 + WWW-Authenticate]
+    A --> B[read body<br/>header/body check<br/>era + session]
+    B -->|mismatch| X3[400 -32020]
+    B --> P[protocol.py<br/>Server.handle with Context:<br/>Principal + session state]
+    P -->|scope missing| X4[403 insufficient_scope]
+    P --> T[tool / resource / prompt<br/>identity = token subject]
+    C -.->|"GET /.well-known/oauth-protected-resource"| M[metadata RFC 9728]
+    C -.->|"authorization code + PKCE"| AS[authserver.py<br/>local DEMO]
+    AS -.->|"access token (aud = this server)"| C
+```
+
+| Module | Responsibility |
+|--------|----------------|
+| `auth.py` | `Verifier` interface and the HS256 implementation; `Principal`; scopes; `WWW-Authenticate` builder; URL and secret checks |
+| `httpserver.py` | Streamable HTTP endpoint (`ThreadingHTTPServer`), Host/Origin guard, per-request authentication, header/body validation, 2025-era sessions bound to the subject, protected-resource metadata |
+| `authserver.py` | Local demo OAuth 2.1 server: authorization code + PKCE S256, `resource`, exact redirect URIs, single-use codes, scrypt logins |
+| `primitives.py` | Resources and prompts; personal resources resolve identity from the principal |
+| `errors.py` | `RpcError`, shared to avoid an import cycle |
+| `protocol.py` | Now takes a `Context` (principal + per-connection legacy state); scope check before the tool runs; identity injected from the token; per-user rate limiter |
+
+Design decisions that matter:
+
+| Choice | Reason |
+|--------|--------|
+| The core (`Server.handle`) is transport-agnostic and receives a `Context` | stdio keeps working unchanged (the 55 original tests still pass, with one assertion updated because `resources/list` is no longer "method not found"); HTTP adds identity without forking the logic |
+| Identity is resolved **server-side** from `sub` through a directory | The token says who signed in, not which customer that is, so a token can never name a customer |
+| Two independent identity layers (schema without the argument; overwrite at the handler) | One bug in either must not reopen R3; the second layer has its own test |
+| Authentication before reading the body | No parsing of unauthenticated input |
+| Foreign session id = unknown session id (404) | No oracle, no hijack |
+| One lock around the core | `sqlite3`, the limiters and the audit file are not thread-safe; simple and correct, at the price of serialising calls |
+| The verifier is an interface, HS256 is the only implementation | Standard library only; the limits of a shared secret are stated, and an asymmetric verifier is a drop-in, not a rewrite |

@@ -32,9 +32,11 @@ class AuditLog:
         if self.path:
             self.path.parent.mkdir(parents=True, exist_ok=True)
 
-    def write(self, tool: str, outcome: str, args, ms: float, scope: str | None = None) -> dict:
+    def write(self, tool: str, outcome: str, args, ms: float, scope: str | None = None, who: dict | None = None) -> dict:
         event = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "tool": tool, "scope": scope, "outcome": outcome,
                  "args": mask(args if isinstance(args, dict) else {}), "ms": round(ms, 2)}
+        if who:  # HTTP mode: WHO called (subject and client from the validated token; never the raw token)
+            event["who"] = who
         if self.path:
             with self.path.open("a", encoding="utf-8") as fh:
                 fh.write(json.dumps(event, ensure_ascii=False) + "\n")

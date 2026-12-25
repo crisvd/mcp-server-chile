@@ -294,7 +294,9 @@ class TestModernProtocol(unittest.TestCase):
 
     def test_removed_and_unknown_methods(self):
         self.assertEqual(self.s.handle(req(1, "ping"))["error"]["code"], -32601)
-        self.assertEqual(self.s.handle(req(2, "resources/list"))["error"]["code"], -32601)
+        # resources/list became implemented with the HTTP/OAuth work; subscriptions and completion still are not
+        self.assertEqual(self.s.handle(req(2, "subscriptions/listen"))["error"]["code"], -32601)
+        self.assertEqual(self.s.handle(req(3, "completion/complete"))["error"]["code"], -32601)
 
     def test_malformed_messages(self):
         self.assertEqual(self.s.handle([req(1, "tools/list")])["error"]["code"], -32600)       # batching
