@@ -64,7 +64,7 @@ def main() -> int:
     az, mcp, res = f"http://127.0.0.1:{p_as}", f"http://127.0.0.1:{p_mcp}", f"http://127.0.0.1:{p_mcp}/mcp"
     tmp = tempfile.TemporaryDirectory()
     key_file = Path(tmp.name) / "key"
-    secret = secrets.token_bytes(48)
+    secret = secrets.token_urlsafe(48).encode()      # a text secret, like a real secret file
     key_file.write_bytes(secret)
     env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
     procs = [

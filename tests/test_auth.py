@@ -167,6 +167,21 @@ class TestConfigHelpers(unittest.TestCase):
             with self.assertRaises(ValueError):
                 load_secret(f)
 
+    def test_secret_file_keeps_every_byte_except_a_trailing_line_break(self):
+        """Regression: a random binary secret that started/ended with a whitespace byte was silently altered by
+        .strip(), so the server verified with a different key than the one that signed (caught by CI, ~5% of runs)."""
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "k")
+            for secret in (b" " + b"s" * 40, b"s" * 40 + b"\t", b"\x0b" + b"s" * 40 + b"\x0c", b"\x00" + b"s" * 40):
+                with open(f, "wb") as fh:
+                    fh.write(secret)
+                self.assertEqual(load_secret(f), secret)
+                with open(f, "wb") as fh:
+                    fh.write(secret + b"\r\n")
+                self.assertEqual(load_secret(f), secret, "a trailing line break is ignored, nothing else")
+
     def test_b64u_is_strict(self):
         self.assertEqual(b64u_decode(b64u_encode(b"\xff\xfe")), b"\xff\xfe")
         for bad in ("", "a=b", "a b", "a+b", "a/b"):

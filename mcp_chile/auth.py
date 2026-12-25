@@ -224,7 +224,9 @@ def load_secret(path: str | None = None, env: str = "MCP_CHILE_JWT_SECRET") -> b
     raw = None
     if path:
         with open(path, "rb") as fh:
-            raw = fh.read().strip()
+            # Only a trailing line break is ignored (editors add one). Any other byte is part of the secret: stripping
+            # all whitespace would silently change a binary secret that starts or ends with a space-like byte.
+            raw = fh.read().rstrip(b"\r\n")
     elif os.getenv(env):
         raw = os.environ[env].encode()
     if not raw:

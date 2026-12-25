@@ -71,7 +71,7 @@ stdio trusts whoever launched the process, and `get_order_status` used to trust 
 ```
 
 ```bash
-python -c "import secrets; open('key','wb').write(secrets.token_bytes(48))"        # shared HS256 secret (>= 32 bytes)
+python -c "import secrets; open('key','w').write(secrets.token_urlsafe(48))"        # shared HS256 secret (text, >= 32 bytes)
 python -m mcp_chile.authserver --resource http://127.0.0.1:8800/mcp --secret-file key          # local DEMO authorization server :8801
 python -m mcp_chile --http --issuer http://127.0.0.1:8801 --secret-file key --allow-write      # the MCP server on :8800
 ```

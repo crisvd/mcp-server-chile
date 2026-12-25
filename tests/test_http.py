@@ -24,7 +24,7 @@ from mcp_chile.auth import b64u_encode, sign_hs256
 ROOT = Path(__file__).resolve().parent.parent
 MODERN, LEGACY = "2026-07-28", "2025-06-18"
 META = {"io.modelcontextprotocol/protocolVersion": MODERN, "io.modelcontextprotocol/clientCapabilities": {}}
-SECRET = secrets.token_bytes(48)
+SECRET = secrets.token_urlsafe(48).encode()          # text, like a real secret file (and see the load_secret regression test)
 STACK = None
 
 
